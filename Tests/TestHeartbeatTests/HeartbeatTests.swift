@@ -276,6 +276,21 @@ struct HeartbeatTests {
         #expect(event.threadID! > 0)
     }
 
+    @Test("threadID is stable for synchronous beats on the same thread")
+    func threadIDIsStableOnSameThread() throws {
+        let sink = RecordingSink()
+        let config = HeartbeatConfig(includeThreadID: true)
+        let hb = Heartbeat(testID: "stable-tid", config: config, sink: sink)
+
+        try hb.beat("first")
+        try hb.beat("second")
+
+        #expect(sink.events.count == 2)
+        let firstThreadID = try #require(sink.events.first?.threadID)
+        let secondThreadID = try #require(sink.events.last?.threadID)
+        #expect(firstThreadID == secondThreadID)
+    }
+
     // MARK: - Config consolidation
 
     @Test("failureMode from config is respected without explicit parameter")

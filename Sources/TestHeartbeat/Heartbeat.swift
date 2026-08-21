@@ -1,6 +1,12 @@
 import Foundation
 import Dispatch
 
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
+
 /// Minimal liveness-signal API.
 ///
 /// Call `beat(_:)` at meaningful phase boundaries so an external watchdog
@@ -126,7 +132,13 @@ public struct Heartbeat: Sendable {
 // MARK: - Private
 
 private func currentThreadID() -> UInt64? {
+#if canImport(Darwin)
     var tid: UInt64 = 0
     guard pthread_threadid_np(nil, &tid) == 0 else { return nil }
     return tid
+#elseif canImport(Glibc)
+    return UInt64(pthread_self())
+#else
+    return nil
+#endif
 }

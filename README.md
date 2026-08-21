@@ -220,7 +220,7 @@ let hb = Heartbeat(testID: "myTest", sink: StdoutSink())
 ## Requirements
 
 - Swift 6.2+
-- macOS 13+
+- macOS 13+ or Linux
 
 ## License
 
