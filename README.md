@@ -202,6 +202,13 @@ Custom phase strings are allowed via `beat(_:)`. The watchdog only needs to trac
 | `TEST_HEARTBEAT_ENABLED` | `1` / `true` / `yes` | enabled |
 | `TEST_HEARTBEAT_FAILURE_MODE` | `ignore` / `throw` | `throw` |
 
+`swift test` passes its environment to the test process. `xcodebuild test` does not: prefix each variable with `TEST_RUNNER_`, which xcodebuild strips before passing it to the test runner.
+
+```bash
+TEST_HEARTBEAT_FAILURE_MODE=ignore swift test
+TEST_RUNNER_TEST_HEARTBEAT_FAILURE_MODE=ignore xcodebuild test -scheme MyPackage -destination 'platform=macOS'
+```
+
 ### Programmatic
 
 ```swift

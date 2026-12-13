@@ -149,6 +149,8 @@ Wraps an existing heartbeat (e.g. `Heartbeat.current`) without emitting `start`.
 | `TEST_HEARTBEAT_ENABLED` | `isEnabled` (`1`/`true`/`yes`) |
 | `TEST_HEARTBEAT_FAILURE_MODE` | `failureMode` (`throw`/`ignore`) |
 
+`xcodebuild test` does not forward these to the test process; use the `TEST_RUNNER_` prefix (e.g. `TEST_RUNNER_TEST_HEARTBEAT_DIR`). `swift test` forwards them as is.
+
 ---
 
 ## HeartbeatEvent

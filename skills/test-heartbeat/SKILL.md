@@ -153,10 +153,11 @@ Environment variables (no code changes needed):
 | `TEST_HEARTBEAT_ENABLED` | `true` | Enable/disable |
 | `TEST_HEARTBEAT_FAILURE_MODE` | `throw` | `throw` for dev, `ignore` for CI |
 
-Set `ignore` in CI to prevent heartbeat I/O errors from breaking tests:
+Set `ignore` in CI to prevent heartbeat I/O errors from breaking tests. `xcodebuild test` forwards only `TEST_RUNNER_`-prefixed variables to the test process; `swift test` forwards them as is:
 
 ```bash
-TEST_HEARTBEAT_FAILURE_MODE=ignore xcodebuild test ...
+TEST_RUNNER_TEST_HEARTBEAT_FAILURE_MODE=ignore xcodebuild test ...
+TEST_HEARTBEAT_FAILURE_MODE=ignore swift test
 ```
 
 Programmatic configuration:
