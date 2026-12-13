@@ -58,7 +58,7 @@ static func start(testID:metadata:config:sink:) throws -> Heartbeat
 | `finish(metadata:)` | Emit `done` event |
 | `fail(metadata:)` | Emit `failed` event |
 | `cancel(metadata:)` | Emit `cancelled` event |
-| `withPhase(_:metadata:operation:)` | Scoped: emits `name`, then `name:done` or `name:failed` |
+| `withPhase(_:metadata:isolation:operation:)` | Scoped: emits `name`, then `name:done` or `name:failed`. Runs `operation` in the caller's isolation (usable from `@MainActor`) |
 
 ### Error Handling
 
@@ -94,7 +94,7 @@ Automatically calls `Heartbeat.start()` on init.
 | `every(_:phase:metadata:)` | Emit only if interval elapsed (default: `minimumInterval`) |
 | `finish(metadata:)` | Emit `done` |
 | `fail(metadata:)` | Emit `failed` |
-| `withPhase(_:metadata:operation:)` | Scoped phase with auto done/failed |
+| `withPhase(_:metadata:isolation:operation:)` | Scoped phase with auto done/failed, in the caller's isolation |
 
 ### Important
 

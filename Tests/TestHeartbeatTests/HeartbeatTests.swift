@@ -647,6 +647,43 @@ struct HeartbeatTraitTests {
     }
 }
 
+// MARK: - Isolation
+
+@MainActor
+final class MainActorCounter {
+    var value = 0
+}
+
+@Suite("withPhase isolation")
+struct WithPhaseIsolationTests {
+
+    @MainActor
+    @Test("Heartbeat.withPhase accepts a closure capturing main-actor state")
+    func heartbeatWithPhaseOnMainActor() async throws {
+        let counter = MainActorCounter()
+        let sink = RecordingSink()
+        let hb = Heartbeat(testID: "main-actor", sink: sink)
+
+        try await hb.withPhase("work") { counter.value += 1 }
+
+        #expect(counter.value == 1)
+        #expect(sink.events.map(\.phase) == ["work", "work:done"])
+    }
+
+    @MainActor
+    @Test("ProgressReporter.withPhase accepts a closure capturing main-actor state")
+    func progressReporterWithPhaseOnMainActor() async throws {
+        let counter = MainActorCounter()
+        let sink = RecordingSink()
+        var progress = try ProgressReporter(testID: "main-actor", sink: sink)
+
+        try await progress.withPhase("work") { counter.value += 1 }
+
+        #expect(counter.value == 1)
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, "work", "work:done"])
+    }
+}
+
 // MARK: - HeartbeatClock
 
 @Suite("HeartbeatClock")

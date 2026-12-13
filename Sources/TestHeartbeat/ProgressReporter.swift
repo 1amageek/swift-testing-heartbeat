@@ -84,9 +84,13 @@ public struct ProgressReporter: Sendable {
     /// Emits `name` before the operation, `name:done` on success,
     /// and `name:failed` on error. The `lastBeat` timestamp is updated
     /// at each boundary.
+    ///
+    /// The operation runs in the caller's isolation, so it may capture
+    /// actor-isolated state (for example from a `@MainActor` test).
     public mutating func withPhase<T>(
         _ name: String,
         metadata: [String: String] = [:],
+        isolation: isolated (any Actor)? = #isolation,
         operation: () async throws -> T
     ) async throws -> T {
         try phase(name, metadata: metadata)

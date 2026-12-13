@@ -114,9 +114,13 @@ public struct Heartbeat: Sendable {
     /// and `name:failed` on error. Errors from the operation are always
     /// rethrown; heartbeat failures in the error path are suppressed
     /// to preserve the original error.
+    ///
+    /// The operation runs in the caller's isolation, so it may capture
+    /// actor-isolated state (for example from a `@MainActor` test).
     public func withPhase<T>(
         _ name: String,
         metadata: [String: String] = [:],
+        isolation: isolated (any Actor)? = #isolation,
         operation: () async throws -> T
     ) async throws -> T {
         try beat(name, metadata: metadata)
