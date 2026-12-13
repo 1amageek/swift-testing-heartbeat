@@ -21,7 +21,7 @@ Liveness-signal library for Swift Testing. Emits heartbeat events to `/tmp/test-
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/1amageek/swift-testing-heartbeat", from: "0.1.0")
+.package(url: "https://github.com/1amageek/swift-testing-heartbeat", from: "0.2.0")
 
 // Target dependency
 .testTarget(name: "MyTests", dependencies: ["TestHeartbeat"])
