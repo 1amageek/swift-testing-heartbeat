@@ -202,6 +202,17 @@ Each test gets one JSON file, atomically replaced on every beat:
 
 The watchdog reads `monotonicNanoseconds` and `phase`. If the file hasn't been updated within the threshold, the test is hung.
 
+### Monotonic clock
+
+`monotonicNanoseconds` comes from `HeartbeatClock.now()`. Compute staleness as `now - monotonicNanoseconds`, reading **the same clock** on the same host:
+
+| Platform | Clock | Counts system sleep |
+|---|---|---|
+| Darwin | `CLOCK_UPTIME_RAW` (`clock_gettime_nsec_np(CLOCK_UPTIME_RAW)`) | No |
+| Linux | `CLOCK_MONOTONIC` | No |
+
+On Darwin, do not use `CLOCK_MONOTONIC`: it keeps counting during sleep, so it runs ahead of `CLOCK_UPTIME_RAW` by the total sleep time since boot. A Swift watchdog can call `HeartbeatClock.now()` directly.
+
 ## Custom Sink
 
 Implement `HeartbeatSink` to direct events to stdout, a socket, os_log, or anything else:

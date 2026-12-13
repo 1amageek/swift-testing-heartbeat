@@ -1,5 +1,4 @@
 import Foundation
-import Dispatch
 
 #if canImport(Darwin)
 import Darwin
@@ -58,29 +57,36 @@ public struct Heartbeat: Sendable {
     // MARK: - Beat
 
     /// Emit a heartbeat event for the given phase.
+    ///
+    /// `monotonicNanoseconds` is read from `HeartbeatClock`. Clock and sink
+    /// failures follow `config.failureMode`.
     public func beat(
         _ phase: String,
         metadata extra: [String: String] = [:]
     ) throws {
+        switch config.failureMode {
+        case .throwError:
+            try emit(phase, metadata: extra)
+        case .ignore:
+            do {
+                try emit(phase, metadata: extra)
+            } catch {
+                // Heartbeat failure intentionally suppressed per failureMode configuration.
+            }
+        }
+    }
+
+    private func emit(_ phase: String, metadata extra: [String: String]) throws {
+        let monotonicNanoseconds = try HeartbeatClock.now()
         let event = HeartbeatEvent(
             testID: testID,
             phase: phase,
-            monotonicNanoseconds: DispatchTime.now().uptimeNanoseconds,
+            monotonicNanoseconds: monotonicNanoseconds,
             processID: ProcessInfo.processInfo.processIdentifier,
             threadID: config.includeThreadID ? currentThreadID() : nil,
             metadata: metadata.merging(extra) { _, new in new }
         )
-
-        switch config.failureMode {
-        case .throwError:
-            try sink.write(event)
-        case .ignore:
-            do {
-                try sink.write(event)
-            } catch {
-                // Heartbeat write failure intentionally suppressed per failureMode configuration.
-            }
-        }
+        try sink.write(event)
     }
 
     // MARK: - Lifecycle

@@ -136,10 +136,27 @@ Automatically calls `Heartbeat.start()` on init.
 | `testID` | `String` | Test identifier |
 | `phase` | `String` | Phase name |
 | `timestamp` | `Date` | Wall clock (ISO 8601) |
-| `monotonicNanoseconds` | `UInt64` | Monotonic uptime nanos — use this for staleness |
+| `monotonicNanoseconds` | `UInt64` | `HeartbeatClock.now()` at emission — use this for staleness |
 | `processID` | `Int32` | Process PID |
 | `threadID` | `UInt64?` | Optional thread ID |
 | `metadata` | `[String: String]` | Custom key-value pairs |
+
+---
+
+## HeartbeatClock
+
+```swift
+static func now() throws(HeartbeatClockError) -> UInt64
+```
+
+The clock behind `monotonicNanoseconds`. Compare an event against a reading of the same clock on the same host.
+
+| Platform | Clock | Counts system sleep |
+|----------|-------|---------------------|
+| Darwin | `CLOCK_UPTIME_RAW` | No |
+| Linux | `CLOCK_MONOTONIC` | No |
+
+Darwin's `CLOCK_MONOTONIC` counts sleep and is not comparable.
 
 ---
 

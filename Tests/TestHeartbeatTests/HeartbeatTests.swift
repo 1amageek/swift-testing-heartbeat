@@ -646,3 +646,35 @@ struct HeartbeatTraitTests {
         #expect(trait.metadata["a"] == "b")
     }
 }
+
+// MARK: - HeartbeatClock
+
+@Suite("HeartbeatClock")
+struct HeartbeatClockTests {
+
+    @Test("event monotonicNanoseconds comes from HeartbeatClock")
+    func eventUsesHeartbeatClock() throws {
+        let sink = RecordingSink()
+        let hb = Heartbeat(testID: "clock", sink: sink)
+
+        let before = try HeartbeatClock.now()
+        try hb.beat("check")
+        let after = try HeartbeatClock.now()
+
+        let event = try #require(sink.events.first)
+        #expect(before <= event.monotonicNanoseconds)
+        #expect(event.monotonicNanoseconds <= after)
+    }
+
+#if canImport(Darwin)
+    @Test("on Darwin the clock is CLOCK_UPTIME_RAW")
+    func darwinClockIsUptimeRaw() throws {
+        let before = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        let value = try HeartbeatClock.now()
+        let after = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+
+        #expect(before <= value)
+        #expect(value <= after)
+    }
+#endif
+}

@@ -177,7 +177,7 @@ let hb = Heartbeat(testID: "myTest", sink: StdoutSink())
 The watchdog monitors `/tmp/test-heartbeat/` and detects hangs by checking `monotonicNanoseconds` staleness:
 
 1. Scan JSON files in `TEST_HEARTBEAT_DIR`
-2. For each file, compare `monotonicNanoseconds` against current time
+2. For each file, compare `monotonicNanoseconds` against the current reading of the same clock — `HeartbeatClock.now()`; Darwin `CLOCK_UPTIME_RAW`, Linux `CLOCK_MONOTONIC` (not Darwin `CLOCK_MONOTONIC`, which counts sleep)
 3. If delta exceeds threshold (e.g., 10s for integration, 15s for benchmark) — flag as hung
 4. On hang detection, run `sample <processID>` to capture stack trace
 
