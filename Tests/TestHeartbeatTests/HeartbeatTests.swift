@@ -750,6 +750,18 @@ struct HeartbeatTraitTests {
         #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.done])
     }
 
+    @Test("known issue does not turn done into failed")
+    func knownIssueKeepsDone() async throws {
+        let sink = RecordingSink()
+        try await runTraitScope(sink: sink) {
+            withKnownIssue {
+                Issue.record("intentional known issue")
+            }
+        }
+
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.done])
+    }
+
     @Test("cancellation emits cancelled")
     func cancellationEmitsCancelled() async throws {
         let sink = RecordingSink()

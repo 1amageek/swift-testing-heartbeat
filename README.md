@@ -280,7 +280,7 @@ let hb = Heartbeat(testID: "myTest", sink: StdoutSink())
 
 ## Requirements
 
-- Swift 6.2+
+- Swift 6.3+ (Xcode 26.4+). `HeartbeatTrait` relies on `Issue.isFailure`, which Swift Testing made public in 6.3.
 - macOS 13+ or Linux
 
 ## License
