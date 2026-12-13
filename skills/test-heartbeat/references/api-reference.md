@@ -8,7 +8,7 @@
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `testID` | `String?` | Override test ID (default: `test.name`) |
+| `testID` | `String?` | Explicit base test ID for a single test (default: `Test.id`) |
 | `metadata` | `[String: String]` | Extra metadata attached to all events |
 | `config` | `HeartbeatConfig` | Heartbeat configuration |
 | `isRecursive` | `Bool` | Always `true` — propagates to nested suites |
@@ -19,20 +19,36 @@
 // Default
 .heartbeat
 
-// With options
+// With options (@Test)
 .heartbeat(testID: "custom-id", metadata: ["key": "value"], config: config)
+
+// With options (@Suite) — no testID: each test derives its own
+.heartbeat(metadata: ["key": "value"], config: config)
 ```
+
+### Test ID
+
+| Case | Emitted `testID` |
+|------|------------------|
+| Default | `Test.id.description` (module, suite path, function, source location) |
+| Explicit `testID` on a `@Test` | the explicit value |
+| Parameterized test case | the above + `#` + unique token per case |
 
 ### Lifecycle Behavior
 
 | Outcome | Phase emitted |
 |---------|---------------|
 | Test starts | `start` |
-| Test succeeds | `done` |
-| Test throws error | `failed` (with `error` in metadata) |
-| Test cancelled | `cancelled` |
+| Body returns, no failing issue | `done` |
+| Body returns, failing issues recorded (e.g. `#expect`) | `failed` (with `issueCount` in metadata) |
+| Body throws error | `failed` (with `error` in metadata) |
+| Body throws `CancellationError` | `cancelled` |
 
-Suite-level scope is skipped — heartbeats are emitted only for individual test cases.
+Warnings and known issues are not failing issues. Suite-level scope is skipped — heartbeats are emitted only for individual test cases.
+
+### Progress from the test body
+
+Inside the trait scope, `Heartbeat.current` is the trait's heartbeat. Beat through it (or wrap it in `ProgressReporter(heartbeat:)`) so progress lands in the same file as `start`/`done`.
 
 ---
 
@@ -48,6 +64,9 @@ Heartbeat(testID: String, metadata: [:], config: .fromEnvironment(), sink: nil)
 
 // Create and emit start immediately
 static func start(testID:metadata:config:sink:) throws -> Heartbeat
+
+// Heartbeat bound by HeartbeatTrait for the running test (nil outside the trait scope)
+@TaskLocal static var current: Heartbeat?
 ```
 
 ### Methods
@@ -85,6 +104,12 @@ try ProgressReporter(
 ```
 
 Automatically calls `Heartbeat.start()` on init.
+
+```swift
+ProgressReporter(heartbeat: Heartbeat, minimumInterval: .seconds(1))
+```
+
+Wraps an existing heartbeat (e.g. `Heartbeat.current`) without emitting `start`.
 
 ### Methods
 

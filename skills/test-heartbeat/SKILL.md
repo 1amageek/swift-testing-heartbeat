@@ -58,6 +58,23 @@ struct BenchmarkTests {
 }
 ```
 
+The trait itself emits only `start` and the final phase. For tests that run longer than the watchdog threshold, report progress through `Heartbeat.current`, which is the trait's heartbeat (same `testID`, same file):
+
+```swift
+@Test(.heartbeat)
+func longIntegration() async throws {
+    let hb = try #require(Heartbeat.current)
+    try await hb.withPhase("setup") { try await prepare() }
+    var progress = ProgressReporter(heartbeat: hb)
+    for i in 0..<10_000 {
+        try await step(i)
+        try progress.every(phase: "step-\(i)")
+    }
+}
+```
+
+The trait derives `testID` from `Test.id` (suite path + function + source location) and appends a unique token per parameterized case, so concurrent tests never share a file. The final phase is `done` only when the body returned without recording failing issues; a failed `#expect` yields `failed` with `issueCount` metadata.
+
 With metadata for watchdog context:
 
 ```swift

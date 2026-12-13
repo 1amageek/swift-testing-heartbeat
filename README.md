@@ -84,6 +84,38 @@ struct IntegrationTests {
 }
 ```
 
+#### Reporting progress from a trait-managed test
+
+The trait only emits `start` and the final phase. A test that runs longer than the watchdog threshold must also report progress. Inside the trait scope, `Heartbeat.current` is the trait's heartbeat, so beats go to the same file:
+
+```swift
+@Test(.heartbeat)
+func longRunning() async throws {
+    let hb = try #require(Heartbeat.current)
+    try await hb.withPhase("download") { try await fetchData() }
+
+    var progress = ProgressReporter(heartbeat: hb, minimumInterval: .seconds(1))
+    for i in 0..<10_000 {
+        try await measure(i)
+        try progress.every(phase: "measure-\(i)")
+    }
+}
+```
+
+`Heartbeat.current` is `nil` outside a `.heartbeat` scope.
+
+#### Test IDs
+
+Each running test case writes its own file:
+
+| Case | `testID` |
+|---|---|
+| Default | `Test.id` — module, suite path, function name, and source location (e.g. `MyTests.IntegrationTests/serverSync()/IntegrationTests.swift:4:6`) |
+| `.heartbeat(testID: "x")` on a single `@Test` | `x` |
+| Parameterized test | the above, followed by `#` and a unique token per test case |
+
+Same-named tests in different suites therefore never share a file. `@Suite(.heartbeat(...))` does not accept `testID`, because all tests in the suite would share it.
+
 ### Manual Heartbeat
 
 For explicit control over phase boundaries:
@@ -146,6 +178,17 @@ Well-known phase names defined in `HeartbeatPhase`:
 | `done` | Completed successfully | `finish()`, `HeartbeatTrait` |
 | `failed` | Error occurred | `fail()`, `HeartbeatTrait` |
 | `cancelled` | Task was cancelled | `cancel()`, `HeartbeatTrait` |
+
+For `HeartbeatTrait`, the final phase is decided as follows:
+
+| Outcome of the test body | Phase | Metadata |
+|---|---|---|
+| Returned, no failing issue recorded | `done` | — |
+| Returned, but recorded failing issues (e.g. a failed `#expect`) | `failed` | `issueCount` |
+| Threw an error | `failed` | `error` |
+| Threw `CancellationError` | `cancelled` | — |
+
+Warnings and known issues (`withKnownIssue`) do not count as failing issues.
 
 Custom phase strings are allowed via `beat(_:)`. The watchdog only needs to track the timestamp gap — it doesn't need to understand every phase name.
 

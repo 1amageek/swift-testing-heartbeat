@@ -42,6 +42,29 @@ public struct ProgressReporter: Sendable {
         self.lastBeat = clock.now
     }
 
+    /// Wrap an existing heartbeat without emitting a `start` event.
+    ///
+    /// Use this inside a `HeartbeatTrait` scope so rate-limited progress is
+    /// reported under the trait's `testID`:
+    ///
+    /// ```swift
+    /// @Test(.heartbeat)
+    /// func benchmark() async throws {
+    ///     var progress = ProgressReporter(heartbeat: try #require(Heartbeat.current))
+    ///     for i in 0..<10_000 {
+    ///         try progress.every(phase: "iteration-\(i)")
+    ///     }
+    /// }
+    /// ```
+    public init(
+        heartbeat: Heartbeat,
+        minimumInterval: Duration = .seconds(1)
+    ) {
+        self.heartbeat = heartbeat
+        self.minimumInterval = minimumInterval
+        self.lastBeat = clock.now
+    }
+
     /// Emit a heartbeat unconditionally for the named phase.
     public mutating func phase(
         _ name: String,

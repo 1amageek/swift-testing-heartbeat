@@ -25,6 +25,20 @@ public struct Heartbeat: Sendable {
     private let sink: any HeartbeatSink
     private let config: HeartbeatConfig
 
+    /// The heartbeat of the test currently running under `HeartbeatTrait`.
+    ///
+    /// `HeartbeatTrait` binds this for the duration of each test case so the
+    /// test body can report progress under the same `testID` the trait uses
+    /// for `start` and `done`. It is `nil` outside a trait scope.
+    ///
+    /// ```swift
+    /// @Test(.heartbeat)
+    /// func longRunning() async throws {
+    ///     try Heartbeat.current?.beat("step-1")
+    /// }
+    /// ```
+    @TaskLocal public static var current: Heartbeat?
+
     public init(
         testID: String,
         metadata: [String: String] = [:],

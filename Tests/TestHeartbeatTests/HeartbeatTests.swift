@@ -618,17 +618,146 @@ struct TestIDTests {
 
 // MARK: - HeartbeatTrait
 
+/// Runs `body` inside `HeartbeatTrait.provideScope` for the current test,
+/// recording every emitted event.
+private func runTraitScope(
+    testID: String? = nil,
+    sink: RecordingSink,
+    body: @escaping @Sendable () async throws -> Void
+) async throws {
+    let test = try #require(Test.current)
+    let trait = HeartbeatTrait(
+        testID: testID,
+        metadata: ["kind": "trait-test"],
+        config: HeartbeatConfig(failureMode: .throwError),
+        sink: sink
+    )
+    try await trait.provideScope(for: test, testCase: Test.Case.current, performing: body)
+}
+
 @Suite("HeartbeatTrait")
 struct HeartbeatTraitTests {
 
-    @Test("trait emits start and done for passing test", .heartbeat(
-        testID: "traitPass",
-        metadata: ["kind": "trait-test"],
-        config: HeartbeatConfig(isEnabled: false)
-    ))
-    func traitPassingTest() {
-        // If we reach here, the trait's provideScope ran successfully.
-        #expect(Bool(true))
+    struct BodyError: Error {}
+
+    @Test("passing test emits start and done under Test.id")
+    func passingTestEmitsStartAndDone() async throws {
+        let sink = RecordingSink()
+        try await runTraitScope(sink: sink) {}
+
+        let test = try #require(Test.current)
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.done])
+        #expect(sink.events.allSatisfy { $0.testID == test.id.description })
+        #expect(sink.events.allSatisfy { $0.metadata["kind"] == "trait-test" })
+    }
+
+    @Test("default testID includes the suite, so same-named tests in different suites differ")
+    func defaultTestIDIncludesSuite() async throws {
+        let sink = RecordingSink()
+        try await runTraitScope(sink: sink) {}
+
+        let testID = try #require(sink.events.first?.testID)
+        #expect(testID.contains("HeartbeatTraitTests"))
+        #expect(testID.contains("defaultTestIDIncludesSuite()"))
+    }
+
+    @Test("explicit testID is used as the base")
+    func explicitTestID() async throws {
+        let sink = RecordingSink()
+        try await runTraitScope(testID: "custom-id", sink: sink) {}
+
+        #expect(sink.events.map(\.testID) == ["custom-id", "custom-id"])
+    }
+
+    @Test("each parameterized case gets a distinct testID", arguments: [1, 2])
+    func parameterizedCasesAreDistinct(value: Int) async throws {
+        let first = RecordingSink()
+        let second = RecordingSink()
+        try await runTraitScope(sink: first) {}
+        try await runTraitScope(sink: second) {}
+
+        let test = try #require(Test.current)
+        let firstID = try #require(first.events.first?.testID)
+        let secondID = try #require(second.events.first?.testID)
+        #expect(firstID != secondID)
+        #expect(firstID.hasPrefix("\(test.id.description)#"))
+        #expect(secondID.hasPrefix("\(test.id.description)#"))
+    }
+
+    @Test("heartbeatID appends the case token only for parameterized cases")
+    func heartbeatIDRule() throws {
+        let id = try #require(Test.current).id
+        #expect(HeartbeatTrait.heartbeatID(explicitTestID: nil, testID: id, isParameterizedCase: false) == id.description)
+        #expect(HeartbeatTrait.heartbeatID(explicitTestID: "x", testID: id, isParameterizedCase: false) == "x")
+        #expect(HeartbeatTrait.heartbeatID(explicitTestID: "x", testID: id, isParameterizedCase: true, caseToken: { "T" }) == "x#T")
+    }
+
+    @Test("Heartbeat.current lets the body beat under the trait testID")
+    func bodyBeatsThroughCurrent() async throws {
+        #expect(Heartbeat.current == nil)
+        let sink = RecordingSink()
+        try await runTraitScope(sink: sink) {
+            let current = try #require(Heartbeat.current)
+            try current.beat("step-1")
+            var progress = ProgressReporter(heartbeat: current, minimumInterval: .zero)
+            try progress.every(phase: "step-2")
+        }
+        #expect(Heartbeat.current == nil)
+
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, "step-1", "step-2", HeartbeatPhase.done])
+        #expect(Set(sink.events.map(\.testID)).count == 1)
+    }
+
+    @Test("thrown error emits failed with error metadata and is rethrown")
+    func thrownErrorEmitsFailed() async throws {
+        let sink = RecordingSink()
+        await #expect(throws: BodyError.self) {
+            try await runTraitScope(sink: sink) { throw BodyError() }
+        }
+
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.failed])
+        #expect(sink.events.last?.metadata["error"] != nil)
+    }
+
+    @Test("recorded failing issue emits failed with issueCount")
+    func recordedIssueEmitsFailed() async throws {
+        let sink = RecordingSink()
+        let test = try #require(Test.current)
+        // The outer handler drops the intentional issues after the trait has observed them.
+        let suppressIssues: IssueHandlingTrait = .filterIssues { _ in false }
+        try await suppressIssues.provideScope(for: test, testCase: Test.Case.current) {
+            try await runTraitScope(sink: sink) {
+                Issue.record("intentional failure 1")
+                Issue.record("intentional failure 2")
+            }
+        }
+
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.failed])
+        #expect(sink.events.last?.metadata["issueCount"] == "2")
+    }
+
+    @Test("warning issue does not turn done into failed")
+    func warningIssueKeepsDone() async throws {
+        let sink = RecordingSink()
+        let test = try #require(Test.current)
+        let suppressIssues: IssueHandlingTrait = .filterIssues { _ in false }
+        try await suppressIssues.provideScope(for: test, testCase: Test.Case.current) {
+            try await runTraitScope(sink: sink) {
+                Issue.record("intentional warning", severity: .warning)
+            }
+        }
+
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.done])
+    }
+
+    @Test("cancellation emits cancelled")
+    func cancellationEmitsCancelled() async throws {
+        let sink = RecordingSink()
+        await #expect(throws: CancellationError.self) {
+            try await runTraitScope(sink: sink) { throw CancellationError() }
+        }
+
+        #expect(sink.events.map(\.phase) == [HeartbeatPhase.start, HeartbeatPhase.cancelled])
     }
 
     @Test("trait factory creates with default config")
